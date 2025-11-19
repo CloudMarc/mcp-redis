@@ -318,3 +318,260 @@ class TestRedisConnectionManager:
         assert call_args["username"] is None
         assert call_args["password"] == ""
         assert call_args["ssl_ca_path"] is None
+
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_authentication_error(self, mock_config, mock_redis_class):
+        """Test authentication error handling."""
+        from redis.exceptions import AuthenticationError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": "baduser",
+            "password": "badpass",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_redis_class.side_effect = AuthenticationError("Authentication failed")
+
+        with pytest.raises(AuthenticationError, match="Authentication failed"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_timeout_error(self, mock_config, mock_redis_class):
+        """Test timeout error handling."""
+        from redis.exceptions import TimeoutError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_redis_class.side_effect = TimeoutError("Connection timed out")
+
+        with pytest.raises(TimeoutError, match="Connection timed out"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_response_error(self, mock_config, mock_redis_class):
+        """Test response error handling."""
+        from redis.exceptions import ResponseError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_redis_class.side_effect = ResponseError("Invalid response")
+
+        with pytest.raises(ResponseError, match="Invalid response"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_redis_error(self, mock_config, mock_redis_class):
+        """Test generic Redis error handling."""
+        from redis.exceptions import RedisError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_redis_class.side_effect = RedisError("Generic Redis error")
+
+        with pytest.raises(RedisError, match="Generic Redis error"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.redis.cluster.RedisCluster")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_cluster_error(self, mock_config, mock_cluster_class):
+        """Test cluster error handling."""
+        from redis.exceptions import ClusterError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": True,
+            "host": "localhost",
+            "port": 6379,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_cluster_class.side_effect = ClusterError("Cluster error")
+
+        with pytest.raises(ClusterError, match="Cluster error"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_unexpected_error(self, mock_config, mock_redis_class):
+        """Test unexpected error handling."""
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_redis_class.side_effect = Exception("Unexpected error")
+
+        with pytest.raises(Exception, match="Unexpected error"):
+            RedisConnectionManager.get_connection()
+
+    @patch("src.common.connection.create_credential_provider")
+    @patch("src.common.connection.is_entraid_auth_enabled")
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_with_entraid_auth(
+        self, mock_config, mock_redis_class, mock_is_entraid, mock_create_provider
+    ):
+        """Test connection with EntraID authentication."""
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_is_entraid.return_value = True
+        mock_credential_provider = Mock()
+        mock_create_provider.return_value = mock_credential_provider
+        mock_redis_instance = Mock()
+        mock_redis_class.return_value = mock_redis_instance
+
+        connection = RedisConnectionManager.get_connection()
+
+        assert connection == mock_redis_instance
+        mock_create_provider.assert_called_once()
+        call_args = mock_redis_class.call_args[1]
+        assert call_args["credential_provider"] == mock_credential_provider
+
+    @patch("src.common.connection.create_credential_provider")
+    @patch("src.common.connection.is_entraid_auth_enabled")
+    @patch("src.common.connection.redis.cluster.RedisCluster")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_with_entraid_auth_cluster(
+        self, mock_config, mock_cluster_class, mock_is_entraid, mock_create_provider
+    ):
+        """Test connection with EntraID authentication in cluster mode."""
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": True,
+            "host": "localhost",
+            "port": 6379,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_is_entraid.return_value = True
+        mock_credential_provider = Mock()
+        mock_create_provider.return_value = mock_credential_provider
+        mock_cluster_instance = Mock()
+        mock_cluster_class.return_value = mock_cluster_instance
+
+        connection = RedisConnectionManager.get_connection()
+
+        assert connection == mock_cluster_instance
+        mock_create_provider.assert_called_once()
+        call_args = mock_cluster_class.call_args[1]
+        assert call_args["credential_provider"] == mock_credential_provider
+
+    @patch("src.common.connection.create_credential_provider")
+    @patch("src.common.connection.is_entraid_auth_enabled")
+    @patch("src.common.connection.redis.Redis")
+    @patch("src.common.connection.REDIS_CFG")
+    def test_connection_entraid_auth_failure(
+        self, mock_config, mock_redis_class, mock_is_entraid, mock_create_provider
+    ):
+        """Test connection when EntraID auth fails."""
+        from src.common.entraid_auth import EntraIDAuthenticationError
+
+        mock_config.__getitem__.side_effect = lambda key: {
+            "cluster_mode": False,
+            "host": "localhost",
+            "port": 6379,
+            "db": 0,
+            "username": None,
+            "password": "",
+            "ssl": False,
+            "ssl_ca_path": None,
+            "ssl_keyfile": None,
+            "ssl_certfile": None,
+            "ssl_cert_reqs": "required",
+            "ssl_ca_certs": None,
+        }[key]
+
+        mock_is_entraid.return_value = True
+        mock_create_provider.side_effect = EntraIDAuthenticationError(
+            "EntraID auth failed"
+        )
+
+        with pytest.raises(EntraIDAuthenticationError, match="EntraID auth failed"):
+            RedisConnectionManager.get_connection()
