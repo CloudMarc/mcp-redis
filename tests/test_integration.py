@@ -192,7 +192,7 @@ class TestMCPServerIntegration:
         tools = response["result"]["tools"]
         tool_names = [tool["name"] for tool in tools]
 
-        # Should have basic Redis operations
+        # Should have basic Redis operations (including new atomic counters)
         expected_tools = [
             "hset",
             "hget",
@@ -238,10 +238,15 @@ class TestMCPServerIntegration:
             "xdel",
             "set",
             "get",
+            "incr",
+            "incrby",
+            "incrbyfloat",
+            "decr",
+            "decrby",
         ]
         for tool in tool_names:
             assert tool in expected_tools, (
-                f"Expected tool '{tool}' not found in {tool_names}"
+                f"Unexpected tool '{tool}' found in server tools"
             )
 
     def test_server_tool_count_and_names(self, server_process):
@@ -268,7 +273,8 @@ class TestMCPServerIntegration:
         tool_names = [tool["name"] for tool in tools]
 
         # Expected tool count (based on @mcp.tool() decorators in codebase)
-        expected_tool_count = 44
+        # Updated to include 5 new atomic counter tools: incr, incrby, incrbyfloat, decr, decrby
+        expected_tool_count = 49
         assert len(tools) == expected_tool_count, (
             f"Expected {expected_tool_count} tools, but got {len(tools)}"
         )
@@ -278,6 +284,8 @@ class TestMCPServerIntegration:
             "client_list",
             "create_vector_index_hash",
             "dbsize",
+            "decr",
+            "decrby",
             "delete",
             "expire",
             "get",
@@ -290,6 +298,9 @@ class TestMCPServerIntegration:
             "hget",
             "hgetall",
             "hset",
+            "incr",
+            "incrby",
+            "incrbyfloat",
             "info",
             "json_del",
             "json_get",
@@ -330,7 +341,7 @@ class TestMCPServerIntegration:
 
         # Verify tool categories are represented
         tool_categories = {
-            "string": ["get", "set"],
+            "string": ["get", "set", "incr", "incrby", "incrbyfloat", "decr", "decrby"],
             "hash": ["hget", "hset", "hgetall", "hdel", "hexists"],
             "list": ["lpush", "rpush", "lpop", "rpop", "lrange", "llen"],
             "set": ["sadd", "srem", "smembers"],

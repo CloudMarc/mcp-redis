@@ -75,3 +75,116 @@ async def get(key: str) -> Union[str, bytes]:
         return value
     except RedisError as e:
         return f"Error retrieving key {key}: {str(e)}"
+
+
+@mcp.tool()
+async def incr(key: str) -> str:
+    """Atomically increment the integer value of a key by 1.
+
+    If the key does not exist, it is set to 0 before performing the operation.
+    Returns an error if the key contains a value of the wrong type or contains
+    a string that cannot be represented as an integer.
+
+    Args:
+        key (str): The key to increment.
+
+    Returns:
+        str: The value of the key after the increment, or an error message.
+    """
+    try:
+        r: Redis = RedisConnectionManager.get_connection()
+        result = r.incr(key)
+        return str(result)
+    except RedisError as e:
+        return f"Error incrementing key {key}: {str(e)}"
+
+
+@mcp.tool()
+async def incrby(key: str, amount: int) -> str:
+    """Atomically increment the integer value of a key by the specified amount.
+
+    If the key does not exist, it is set to 0 before performing the operation.
+    Returns an error if the key contains a value of the wrong type or contains
+    a string that cannot be represented as an integer.
+
+    Args:
+        key (str): The key to increment.
+        amount (int): The amount to increment by (can be negative for decrement).
+
+    Returns:
+        str: The value of the key after the increment, or an error message.
+    """
+    try:
+        r: Redis = RedisConnectionManager.get_connection()
+        result = r.incrby(key, amount)
+        return str(result)
+    except RedisError as e:
+        return f"Error incrementing key {key} by {amount}: {str(e)}"
+
+
+@mcp.tool()
+async def incrbyfloat(key: str, amount: float) -> str:
+    """Atomically increment the float value of a key by the specified amount.
+
+    If the key does not exist, it is set to 0 before performing the operation.
+    Returns an error if the key contains a value of the wrong type or contains
+    a string that cannot be represented as a float.
+
+    Args:
+        key (str): The key to increment.
+        amount (float): The amount to increment by (can be negative for decrement).
+
+    Returns:
+        str: The value of the key after the increment, or an error message.
+    """
+    try:
+        r: Redis = RedisConnectionManager.get_connection()
+        result = r.incrbyfloat(key, amount)
+        return str(result)
+    except RedisError as e:
+        return f"Error incrementing key {key} by {amount}: {str(e)}"
+
+
+@mcp.tool()
+async def decr(key: str) -> str:
+    """Atomically decrement the integer value of a key by 1.
+
+    If the key does not exist, it is set to 0 before performing the operation.
+    Returns an error if the key contains a value of the wrong type or contains
+    a string that cannot be represented as an integer.
+
+    Args:
+        key (str): The key to decrement.
+
+    Returns:
+        str: The value of the key after the decrement, or an error message.
+    """
+    try:
+        r: Redis = RedisConnectionManager.get_connection()
+        result = r.decr(key)
+        return str(result)
+    except RedisError as e:
+        return f"Error decrementing key {key}: {str(e)}"
+
+
+@mcp.tool()
+async def decrby(key: str, amount: int) -> str:
+    """Atomically decrement the integer value of a key by the specified amount.
+
+    If the key does not exist, it is set to 0 before performing the operation.
+    Returns an error if the key contains a value of the wrong type or contains
+    a string that cannot be represented as an integer.
+
+    Args:
+        key (str): The key to decrement.
+        amount (int): The amount to decrement by (must be positive).
+
+    Returns:
+        str: The value of the key after the decrement, or an error message.
+    """
+    try:
+        r: Redis = RedisConnectionManager.get_connection()
+        result = r.decrby(key, amount)
+        return str(result)
+    except RedisError as e:
+        return f"Error decrementing key {key} by {amount}: {str(e)}"
