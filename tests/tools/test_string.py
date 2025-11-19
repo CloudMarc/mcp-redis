@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 import pytest
 from redis.exceptions import ConnectionError, RedisError, TimeoutError
 
-from src.tools.string import get, set
+from src.tools.string import get, set, incr, incrby, incrbyfloat, decr, decrby
 
 
 class TestStringOperations:
@@ -202,3 +202,221 @@ class TestStringOperations:
         get_sig = inspect.signature(get)
         get_params = list(get_sig.parameters.keys())
         assert get_params == ["key"]
+
+
+class TestAtomicCounters:
+    """Test cases for Redis atomic counter operations (INCR, INCRBY, INCRBYFLOAT, DECR, DECRBY)."""
+
+    @pytest.mark.asyncio
+    async def test_incr_success(self, mock_redis_connection_manager):
+        """Test successful increment operation."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incr.return_value = 1
+
+        result = await incr("counter")
+
+        mock_redis.incr.assert_called_once_with("counter")
+        assert result == "1"
+
+    @pytest.mark.asyncio
+    async def test_incr_multiple_times(self, mock_redis_connection_manager):
+        """Test incrementing a counter multiple times."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incr.return_value = 5
+
+        result = await incr("counter")
+
+        assert result == "5"
+
+    @pytest.mark.asyncio
+    async def test_incr_redis_error(self, mock_redis_connection_manager):
+        """Test increment operation with Redis error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incr.side_effect = RedisError("Connection failed")
+
+        result = await incr("counter")
+
+        assert "Error incrementing key counter: Connection failed" in result
+
+    @pytest.mark.asyncio
+    async def test_incrby_success(self, mock_redis_connection_manager):
+        """Test successful increment by amount operation."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrby.return_value = 10
+
+        result = await incrby("counter", 10)
+
+        mock_redis.incrby.assert_called_once_with("counter", 10)
+        assert result == "10"
+
+    @pytest.mark.asyncio
+    async def test_incrby_negative_amount(self, mock_redis_connection_manager):
+        """Test increment by negative amount (effectively decrement)."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrby.return_value = -5
+
+        result = await incrby("counter", -5)
+
+        mock_redis.incrby.assert_called_once_with("counter", -5)
+        assert result == "-5"
+
+    @pytest.mark.asyncio
+    async def test_incrby_large_amount(self, mock_redis_connection_manager):
+        """Test increment by large amount."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrby.return_value = 1000000
+
+        result = await incrby("counter", 1000000)
+
+        mock_redis.incrby.assert_called_once_with("counter", 1000000)
+        assert result == "1000000"
+
+    @pytest.mark.asyncio
+    async def test_incrby_redis_error(self, mock_redis_connection_manager):
+        """Test incrby operation with Redis error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrby.side_effect = RedisError("Value is not an integer")
+
+        result = await incrby("counter", 5)
+
+        assert "Error incrementing key counter by 5: Value is not an integer" in result
+
+    @pytest.mark.asyncio
+    async def test_incrbyfloat_success(self, mock_redis_connection_manager):
+        """Test successful increment by float amount operation."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrbyfloat.return_value = 10.5
+
+        result = await incrbyfloat("counter", 10.5)
+
+        mock_redis.incrbyfloat.assert_called_once_with("counter", 10.5)
+        assert result == "10.5"
+
+    @pytest.mark.asyncio
+    async def test_incrbyfloat_negative(self, mock_redis_connection_manager):
+        """Test increment by negative float (effectively decrement)."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrbyfloat.return_value = -3.14
+
+        result = await incrbyfloat("counter", -3.14)
+
+        mock_redis.incrbyfloat.assert_called_once_with("counter", -3.14)
+        assert result == "-3.14"
+
+    @pytest.mark.asyncio
+    async def test_incrbyfloat_precision(self, mock_redis_connection_manager):
+        """Test increment by float with high precision."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrbyfloat.return_value = 0.123456789
+
+        result = await incrbyfloat("counter", 0.123456789)
+
+        mock_redis.incrbyfloat.assert_called_once_with("counter", 0.123456789)
+        assert result == "0.123456789"
+
+    @pytest.mark.asyncio
+    async def test_incrbyfloat_redis_error(self, mock_redis_connection_manager):
+        """Test incrbyfloat operation with Redis error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incrbyfloat.side_effect = RedisError("Value is not a float")
+
+        result = await incrbyfloat("counter", 1.5)
+
+        assert "Error incrementing key counter by 1.5: Value is not a float" in result
+
+    @pytest.mark.asyncio
+    async def test_decr_success(self, mock_redis_connection_manager):
+        """Test successful decrement operation."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decr.return_value = 4
+
+        result = await decr("counter")
+
+        mock_redis.decr.assert_called_once_with("counter")
+        assert result == "4"
+
+    @pytest.mark.asyncio
+    async def test_decr_to_negative(self, mock_redis_connection_manager):
+        """Test decrementing to negative value."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decr.return_value = -1
+
+        result = await decr("counter")
+
+        assert result == "-1"
+
+    @pytest.mark.asyncio
+    async def test_decr_redis_error(self, mock_redis_connection_manager):
+        """Test decrement operation with Redis error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decr.side_effect = RedisError("Connection failed")
+
+        result = await decr("counter")
+
+        assert "Error decrementing key counter: Connection failed" in result
+
+    @pytest.mark.asyncio
+    async def test_decrby_success(self, mock_redis_connection_manager):
+        """Test successful decrement by amount operation."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decrby.return_value = 5
+
+        result = await decrby("counter", 5)
+
+        mock_redis.decrby.assert_called_once_with("counter", 5)
+        assert result == "5"
+
+    @pytest.mark.asyncio
+    async def test_decrby_large_amount(self, mock_redis_connection_manager):
+        """Test decrement by large amount."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decrby.return_value = -999999
+
+        result = await decrby("counter", 1000000)
+
+        mock_redis.decrby.assert_called_once_with("counter", 1000000)
+        assert result == "-999999"
+
+    @pytest.mark.asyncio
+    async def test_decrby_redis_error(self, mock_redis_connection_manager):
+        """Test decrby operation with Redis error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decrby.side_effect = RedisError("Value is not an integer")
+
+        result = await decrby("counter", 3)
+
+        assert "Error decrementing key counter by 3: Value is not an integer" in result
+
+    @pytest.mark.asyncio
+    async def test_counter_operations_with_special_keys(
+        self, mock_redis_connection_manager
+    ):
+        """Test counter operations with special characters in keys."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incr.return_value = 1
+
+        special_key = "counter:user:123:page_views"
+        result = await incr(special_key)
+
+        mock_redis.incr.assert_called_once_with(special_key)
+        assert result == "1"
+
+    @pytest.mark.asyncio
+    async def test_incr_connection_error(self, mock_redis_connection_manager):
+        """Test incr operation with connection error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.incr.side_effect = ConnectionError("Redis server unavailable")
+
+        result = await incr("counter")
+
+        assert "Error incrementing key counter: Redis server unavailable" in result
+
+    @pytest.mark.asyncio
+    async def test_decr_timeout_error(self, mock_redis_connection_manager):
+        """Test decr operation with timeout error."""
+        mock_redis = mock_redis_connection_manager
+        mock_redis.decr.side_effect = TimeoutError("Operation timed out")
+
+        result = await decr("counter")
+
+        assert "Error decrementing key counter: Operation timed out" in result
